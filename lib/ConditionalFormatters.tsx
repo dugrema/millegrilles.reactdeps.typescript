@@ -11,7 +11,7 @@ export type FormatterConditionalDateProps = FormatterDateProps & {
  * @param props 
  * @returns 
  */
-export function FormatterConditionalDate(props: FormatterConditionalDateProps): JSX.Element {
+export function FormatterConditionalDate(props: FormatterConditionalDateProps): React.JSX.Element {
 
     let { className: paramClassname, warn, error, value } = props;
 

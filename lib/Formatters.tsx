@@ -22,7 +22,7 @@ export type FormatterPropType = {
     precision?: number,
 };
 
-export function FormatteurNombre(props: FormatterPropType): JSX.Element {
+export function FormatteurNombre(props: FormatterPropType): React.JSX.Element {
     const value = props.value;
     const precision = props.precision || 3;
     
@@ -35,7 +35,7 @@ export function FormatteurNombre(props: FormatterPropType): JSX.Element {
     return <span>{result}</span>;
 }
 
-export function FormatteurTaille(props: FormatterPropType): JSX.Element {
+export function FormatteurTaille(props: FormatterPropType): React.JSX.Element {
     const value = props.value;
     const precision = props.precision || 3;
   
@@ -79,7 +79,7 @@ export type FormatterDateProps = {
     className?: string,
 }
 
-export function FormatterDate(props: FormatterDateProps): JSX.Element {
+export function FormatterDate(props: FormatterDateProps): React.JSX.Element {
     let format = props.format || CONST_DATETIME_DEFAULT;
     let timezone = props.timezone || CONST_TIMEZONE_DEFAULT;
     const value = props.value;
@@ -87,7 +87,7 @@ export function FormatterDate(props: FormatterDateProps): JSX.Element {
     return <span className={props.className}>{moment(value*1000).tz(timezone).format(format)}</span>;
 }
 
-export function FormatterDuree(props: FormatterPropType): JSX.Element {
+export function FormatterDuree(props: FormatterPropType): React.JSX.Element {
     const { value } = props;
     if(!value) return <span></span>;
     const momentDuree = moment.duration(value, 'seconds');
