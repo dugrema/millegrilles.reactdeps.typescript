@@ -62,7 +62,7 @@ export function FormatteurTaille(props: FormatterPropType): React.JSX.Element {
         unit = 'bytes';
     }
 
-    let result = value;
+    let result = value as Number | string;
     if(valueCalculated) {
         if(valueCalculated >= 1000) result = Math.floor(valueCalculated);
         else result = valueCalculated.toPrecision(precision);

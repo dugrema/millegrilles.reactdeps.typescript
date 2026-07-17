@@ -395,9 +395,9 @@ export default class ConnectionSocketio {
 
         // Listen on socket
         let done: any = new Promise((resolve, reject) => {
-            let timeout = null;
-            this.socket.on(socketEvent, async (response: messageStruct.MilleGrillesMessage)=>{
-                clearTimeout(timeout);
+            let timeout = null as number | null;
+            this.socket!.on(socketEvent, async (response: messageStruct.MilleGrillesMessage)=>{
+                if(timeout) clearTimeout(timeout);
                 if(response) {
                     if(response.sig) {
                         try {
@@ -469,7 +469,7 @@ export default class ConnectionSocketio {
             // let responseObject = new messageStruct.MilleGrillesMessage(response.estampille, response.kind, response.contenu);
             if(response.kind === 6) {
                 // console.info("Encrypted response %O", original)
-                const contenuParsed = await this.messageFactory.decryptMessage(original);
+                const contenuParsed = await this.messageFactory!.decryptMessage(original);
                 content = {...content, ...contenuParsed};
             } else if(original.contenu) {
                 content = {...JSON.parse(original.contenu), content};
@@ -576,7 +576,7 @@ export default class ConnectionSocketio {
         this.authenticated = authOk;
 
         let params: ConnectionCallbackParameters = {connected: true, authenticated: authOk};
-        this.callback(params);
+        this.callback!(params);
 
         return authOk;
     }
@@ -711,7 +711,7 @@ export class ConnectionWorker {
 
     async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>) {
         if(!this.connection) throw new Error("Connection is not initialized");
-        let caPem = this.connection.certificateStore.caPem;
+        let caPem = this.connection.certificateStore!.caPem;
         let signingKey = await ed25519.messageSigningKeyFromBytes(privateKey, certificate, caPem);
         return this.connection.prepareMessageFactory(signingKey);
     }

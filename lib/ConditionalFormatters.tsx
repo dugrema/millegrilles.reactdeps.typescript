@@ -18,6 +18,7 @@ export function FormatterConditionalDate(props: FormatterConditionalDateProps): 
     let [now, setNow] = useState(new Date().getTime());
     
     let className = useMemo(()=>{
+        if(!value) return;
         let nowEpochSecs = Math.floor(now / 1000);
         let param = paramClassname || '';
         param = 'transition-colors ' + param;
