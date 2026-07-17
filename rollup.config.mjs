@@ -25,9 +25,6 @@ const main = {
       check: true,
       clean: true,
       tsconfigOverride: {
-        compilerOptions: {
-          module: "ES2015",
-        },
         exclude: [
           "test",
         ],
@@ -64,9 +61,6 @@ const browser = [
         check: true,
         clean: true,
         tsconfigOverride: {
-          compilerOptions: {
-            module: "es2015",
-          },
           exclude: [
             "test",
           ],
