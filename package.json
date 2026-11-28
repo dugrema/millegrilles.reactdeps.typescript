@@ -1,6 +1,6 @@
 {
   "name": "millegrilles.reactdeps.typescript",
-  "version": "2026.7.1",
+  "version": "2026.8.1",
   "main": "dist/index.cjs.js",
   "module": "dist/index.es.js",
   "types": "dist/index.d.ts",
