@@ -709,10 +709,14 @@ export class ConnectionWorker {
         return true;
     }
 
-    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>) {
+    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>, x25519PrivateKey?: Uint8Array) {
         if(!this.connection) throw new Error("Connection is not initialized");
         let caPem = this.connection.certificateStore!.caPem;
-        let signingKey = await ed25519.messageSigningKeyFromBytes(privateKey, certificate, caPem);
+        // v2: the optional X25519 private key (stored alongside the certificate) is
+        // required to decrypt V2 key entries in encrypted replies (D-027). Legacy
+        // callers keep working — the key stays undefined and V1 messages decrypt
+        // through the Ed→X path.
+        let signingKey = await ed25519.messageSigningKeyFromBytesWithX25519(privateKey, certificate, x25519PrivateKey, caPem);
         return this.connection.prepareMessageFactory(signingKey);
     }
 

@@ -13,6 +13,12 @@ export type UserCertificate = {
     publicKey: Uint8Array,
     privateKey: Uint8Array,
     publicKeyString: string,
+    // v2 independent X25519 encryption key (optional: absent on legacy entries).
+    // The private key decrypts V2 key entries (dechiffrage replies wrapped to the
+    // certificate X-Key extension, OID 1.2.3.4.7 — D-027/D-029).
+    x25519PrivateKey?: Uint8Array | null,
+    x25519PrivateKeyPem?: string | null,
+    x25519PublicKey?: Uint8Array | null,
 };
 
 export type UserCertificateRequest = {
@@ -21,6 +27,10 @@ export type UserCertificateRequest = {
     privateKey: Uint8Array,
     publicKeyString: string,
     privateKeyPem: string,
+    // v2 independent X25519 encryption key (optional: absent on legacy requests).
+    x25519PrivateKey?: Uint8Array | null,
+    x25519PrivateKeyPem?: string | null,
+    x25519PublicKey?: Uint8Array | null,
 };
 
 export type UserStoreType = {
@@ -31,6 +41,11 @@ export type UserStoreType = {
     request?: UserCertificateRequest,
     delegations_version?: number,
     delegations_date?: number,
+    // v2 independent X25519 encryption key (top-level, optional — shape compatibility
+    // with records written by the authentication app)
+    x25519PrivateKey?: Uint8Array | null,
+    x25519PrivateKeyPem?: string | null,
+    x25519PublicKey?: Uint8Array | null,
     // Legacy
     ca?: string;
     certificat?: Array<string>,
@@ -163,7 +178,7 @@ export async function maintenance(username: string, maxAge?: number) {
     // ])
 }
 
-export async function receiveCertificate(username: string, certificate: Array<string>) {
+export async function receiveCertificate(username: string, certificate: Array<string>, x25519PrivateKey?: Uint8Array, x25519PrivateKeyPem?: string, x25519PublicKey?: Uint8Array) {
     let ca = certificate.pop();
 
     let userIdb = await getUser(username);
@@ -178,6 +193,10 @@ export async function receiveCertificate(username: string, certificate: Array<st
         publicKey: certificateRequest.publicKey,
         privateKey: certificateRequest.privateKey,
         publicKeyString: certificateRequest.publicKeyString,
+        // v2 X25519 keys: explicit pass-through, else transfer from the request.
+        x25519PrivateKey: x25519PrivateKey ?? certificateRequest.x25519PrivateKey ?? null,
+        x25519PrivateKeyPem: x25519PrivateKeyPem ?? certificateRequest.x25519PrivateKeyPem ?? null,
+        x25519PublicKey: x25519PublicKey ?? certificateRequest.x25519PublicKey ?? null,
     };
     await updateUser({
         username, certificate: certificateEntry,
