@@ -1,4 +1,5 @@
 import { IDBPDatabase, openDB as openDbIdb } from 'idb';
+import { cryptoAlgos } from 'millegrilles.cryptography';
 
 const DB_NAME = 'millegrilles';
 const STORE_USERS = 'usagers';
@@ -8,17 +9,38 @@ const MAX_AGE_DEFAULT = 6 * 60 * 60 * 1_000;  // 6h in ms
 
 // const STORE_KEYS_FIELDS = ['iv', 'nonce', 'tag', 'header', 'format', 'verification'];
 
+/**
+ * Clé de chiffrement indépendante de l'identité Ed25519 (extension X-Key du
+ * certificat, OID 1.2.3.4.7) — forme « au choix » (décision D-Q1):
+ * - `CryptoKey` **non-extractable** (Subtle ECDH, `deriveBits` seulement)
+ *   lorsque le backend Subtle est disponible — structured-cloneable, donc
+ *   stockable dans IndexedDB; la clé reste non-extractable après le
+ *   round-trip IDB (usage « encryption only »);
+ * - octets bruts wire (repli noble) — la clé est alors en clair en mémoire
+ *   JS (accepté: clés éphémères par session, décision D-Q3).
+ *
+ * `privateKeyPem` n'existe que pour les clés brutes exportables; une clé
+ * Subtle non-extractable ne peut pas être exportée (jamais de PEM).
+ *
+ * Clean break (D-Q2/Q7): les champs legacy `x25519*` sont supprimés — les
+ * sessions locales existantes sont invalides (re-connexion requise).
+ */
+export type CleChiffrementStockee = {
+    algo: cryptoAlgos.EncAlgo,
+    privateKey: CryptoKey | Uint8Array,
+    privateKeyPem?: string | null,
+};
+
 export type UserCertificate = {
     certificate: Array<string>,
     publicKey: Uint8Array,
     privateKey: Uint8Array,
     publicKeyString: string,
-    // v2 independent X25519 encryption key (optional: absent on legacy entries).
-    // The private key decrypts V2 key entries (dechiffrage replies wrapped to the
-    // certificate X-Key extension, OID 1.2.3.4.7 — D-027/D-029).
-    x25519PrivateKey?: Uint8Array | null,
-    x25519PrivateKeyPem?: string | null,
-    x25519PublicKey?: Uint8Array | null,
+    // Clé de chiffrement V2 indépendante (extension X-Key du certificat) —
+    // forme Subtle non-extractable ou octets bruts noble (D-Q1). La clé
+    // publique est dans le certificat lui-même (extension X-Key) — pas de
+    // copie séparée.
+    cleChiffrement?: CleChiffrementStockee | null,
 };
 
 export type UserCertificateRequest = {
@@ -27,10 +49,9 @@ export type UserCertificateRequest = {
     privateKey: Uint8Array,
     publicKeyString: string,
     privateKeyPem: string,
-    // v2 independent X25519 encryption key (optional: absent on legacy requests).
-    x25519PrivateKey?: Uint8Array | null,
-    x25519PrivateKeyPem?: string | null,
-    x25519PublicKey?: Uint8Array | null,
+    // Clé de chiffrement V2 générée avec la CSR — fraîche à chaque requête
+    // (D-Q3: aucune réutilisation ni report d'une clé antérieure).
+    cleChiffrement?: CleChiffrementStockee | null,
 };
 
 export type UserStoreType = {
@@ -41,11 +62,9 @@ export type UserStoreType = {
     request?: UserCertificateRequest,
     delegations_version?: number,
     delegations_date?: number,
-    // v2 independent X25519 encryption key (top-level, optional — shape compatibility
-    // with records written by the authentication app)
-    x25519PrivateKey?: Uint8Array | null,
-    x25519PrivateKeyPem?: string | null,
-    x25519PublicKey?: Uint8Array | null,
+    // Clé de chiffrement V2 (top-level, optionnelle — compatibilité de forme
+    // avec les records écrits par l'application d'authentification)
+    cleChiffrement?: CleChiffrementStockee | null,
     // Legacy
     ca?: string;
     certificat?: Array<string>,
@@ -178,7 +197,14 @@ export async function maintenance(username: string, maxAge?: number) {
     // ])
 }
 
-export async function receiveCertificate(username: string, certificate: Array<string>, x25519PrivateKey?: Uint8Array, x25519PrivateKeyPem?: string, x25519PublicKey?: Uint8Array) {
+/**
+ * Reçoit le certificat final (renouvellement/inscription) et l'associe à la
+ * requête en attente. La clé de chiffrement V2 est **transmise telle quelle**
+ * depuis la requête en cours (D-Q3: jamais de réutilisation d'une clé
+ * antérieure — la requête porte toujours la clé fraîche générée avec la CSR);
+ * le paramètre explicite permet un pass-through depuis l'appelant.
+ */
+export async function receiveCertificate(username: string, certificate: Array<string>, cleChiffrement?: CleChiffrementStockee | null) {
     let ca = certificate.pop();
 
     let userIdb = await getUser(username);
@@ -193,10 +219,9 @@ export async function receiveCertificate(username: string, certificate: Array<st
         publicKey: certificateRequest.publicKey,
         privateKey: certificateRequest.privateKey,
         publicKeyString: certificateRequest.publicKeyString,
-        // v2 X25519 keys: explicit pass-through, else transfer from the request.
-        x25519PrivateKey: x25519PrivateKey ?? certificateRequest.x25519PrivateKey ?? null,
-        x25519PrivateKeyPem: x25519PrivateKeyPem ?? certificateRequest.x25519PrivateKeyPem ?? null,
-        x25519PublicKey: x25519PublicKey ?? certificateRequest.x25519PublicKey ?? null,
+        // Clé de chiffrement V2: pass-through explicite, sinon report depuis la
+        // requête (D-Q3 — la requête en cours porte la clé fraîche).
+        cleChiffrement: cleChiffrement ?? certificateRequest.cleChiffrement ?? null,
     };
     await updateUser({
         username, certificate: certificateEntry,

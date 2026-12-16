@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { certificates, ed25519, messageStruct } from 'millegrilles.cryptography';
+import { certificates, cryptoAlgos, ed25519, messageStruct } from 'millegrilles.cryptography';
 
 const CONST_TRANSPORTS = ['websocket', 'polling'];
 
@@ -709,14 +709,20 @@ export class ConnectionWorker {
         return true;
     }
 
-    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>, x25519PrivateKey?: Uint8Array) {
+    /**
+     * Prépare la fabrique de messages pour l'usager connecté.
+     * @param privateKey graine Ed25519 (identité/signature)
+     * @param certificate chaîne PEM du certificat
+     * @param cleChiffrement clé de chiffrement V2 indépendante (extension
+     * X-Key du certificat) — `CryptoKey` non-extractable (Subtle) ou octets
+     * bruts (repli noble). Requise pour déchiffrer les entrées de clés V2
+     * (dispatch sur `encAlgo`). Clean break (D-Q2/Q7): l'ancien paramètre
+     * `x25519PrivateKey` est supprimé.
+     */
+    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>, cleChiffrement?: cryptoAlgos.CleChiffrementPrivee) {
         if(!this.connection) throw new Error("Connection is not initialized");
         let caPem = this.connection.certificateStore!.caPem;
-        // v2: the optional X25519 private key (stored alongside the certificate) is
-        // required to decrypt V2 key entries in encrypted replies (D-027). Legacy
-        // callers keep working — the key stays undefined and V1 messages decrypt
-        // through the Ed→X path.
-        let signingKey = await ed25519.messageSigningKeyFromBytesWithX25519(privateKey, certificate, x25519PrivateKey, caPem);
+        let signingKey = await ed25519.messageSigningKeyFromBytesWithCle(privateKey, certificate, cleChiffrement, caPem);
         return this.connection.prepareMessageFactory(signingKey);
     }
 
